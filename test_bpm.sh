@@ -27,7 +27,8 @@ T_END_MS=""
 BEAT_COUNT=0
 PRINT=1
 
-# The MCU stops itself after BEATS beats (about 25 s); the limit covers the RTC never ticking or a panic
+# The MCU ends the test after BEATS beats (about 25 s), and a panic ends it at once; the limit covers
+# the RTC never ticking
 while IFS= read -r line; do
     if [[ "$line" == *"BEAT"* ]]; then
         BEAT_COUNT=$((BEAT_COUNT + 1))
@@ -38,8 +39,8 @@ while IFS= read -r line; do
     elif [[ $PRINT -eq 1 ]]; then
         echo "$line"
     fi
-done < <(MODE=bpm timeout 60 probe-rs run --chip STM32F413CHUx \
-    target/thumbv7em-none-eabihf/release/firmware 2>/dev/null)
+done < <(timeout 60 probe-rs run --chip STM32F413CHUx \
+    target/thumbv7em-none-eabihf/release/firmware)
 
 if [[ $BEAT_COUNT -lt $BEATS ]]; then
     echo ""

@@ -22,13 +22,46 @@ mod spi_bus;
 #[cfg(switch_mode)]
 mod switch;
 
-use panic_rtt_target as _;
+use core::fmt::Write;
+
+// Each mode builds only its own modules, so cargo would warn that the dependencies of the other
+// modes are unused: `crc` is for receive and send, `rand` for send and display.
+use crc as _;
+use rand as _;
 use rtt_logger::{LOG_LEVEL, RttLogger};
 use stm32f4xx_hal::{pac, prelude::*, rcc};
 
 pub const SYSCLK_MHZ: u32 = 100;
 
 static LOGGER: RttLogger = RttLogger::new(LOG_LEVEL);
+
+/// Ends the test with a semihosting exit: `probe-rs run` exits with 0 if `passed`, else 1, and the
+/// scripts check that code. A test the host checks passes `true` once its part is done. Without a
+/// debugger, the core faults here.
+pub fn exit(passed: bool) -> ! {
+    use cortex_m_semihosting::debug;
+    debug::exit(if passed {
+        debug::EXIT_SUCCESS
+    } else {
+        debug::EXIT_FAILURE
+    });
+    // Only if the debugger resumes the core.
+    loop {
+        cortex_m::asm::wfi();
+    }
+}
+
+/// Prints the panic over RTT, then ends the test as failed, so `probe-rs run` exits at once with 1.
+#[panic_handler]
+fn panic(info: &core::panic::PanicInfo) -> ! {
+    cortex_m::interrupt::disable();
+    rtt_target::with_terminal_channel(|term| {
+        // The probe reads the channel, so the message is not dropped if the buffer is full.
+        term.set_mode(rtt_target::ChannelMode::BlockIfFull);
+        writeln!(term.write(0), "{info}").ok();
+    });
+    exit(false)
+}
 
 #[cortex_m_rt::entry]
 fn main() -> ! {

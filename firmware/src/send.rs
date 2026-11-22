@@ -70,8 +70,6 @@ pub fn run(usart1: pac::USART1, gpioa: pac::GPIOA, gpiob: pac::GPIOB, rcc: &mut 
     }
 
     info!("{:#010X}", digest.finalize());
-    cortex_m::asm::bkpt();
-    loop {
-        cortex_m::asm::wfi();
-    }
+    // The host checks the CRC.
+    crate::exit(true)
 }

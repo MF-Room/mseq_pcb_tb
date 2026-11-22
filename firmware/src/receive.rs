@@ -94,10 +94,8 @@ fn receive(mut rx: impl Read<u8>) -> ! {
                     && DWT::cycle_count().wrapping_sub(t) >= WATCHDOG_CYCLES
                 {
                     info!("{:#010X} ({} bytes)", digest.finalize(), byte_count);
-                    cortex_m::asm::bkpt();
-                    loop {
-                        cortex_m::asm::wfi();
-                    }
+                    // The host checks the CRC.
+                    crate::exit(true);
                 }
             }
             Err(nb::Error::Other(_)) => {}

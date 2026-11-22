@@ -46,20 +46,22 @@ cargo build --release 2>&1
 
 echo "=== Flashing firmware ==="
 cd "$REPO/firmware"
-# The MCU stops itself 2 s after the last byte; the limit covers nothing arriving, in which case it never stops
-LOG_LEVEL=info timeout 60 probe-rs run --chip STM32F413CHUx \
+# probe-rs run exits with 0 once the MCU logs its CRC, 2 s after the last byte, or 1 if it panics.
+# The timeout covers nothing arriving, in which case it never stops
+timeout 60 probe-rs run --chip STM32F413CHUx \
     target/thumbv7em-none-eabihf/release/firmware \
-    > "$FW_OUT" 2>/dev/null &
+    > "$FW_OUT" &
 FW_PID=$!
 sleep 8   # covers flash + probe init
 
 echo ""
 echo "=== Sending MIDI messages into MIDI IN $INPUT (host port '$HOST_PORT', count $COUNT) ==="
 cd "$REPO/midi-tester"
-HOST_CRC=$(cargo run --release -- send --count "$COUNT" --port "$HOST_PORT" 2>/dev/null | grep -oE '0x[0-9A-Fa-f]{8}' || true)
+HOST_CRC=$(cargo run -q --release -- send --count "$COUNT" --port "$HOST_PORT" | grep -oE '0x[0-9A-Fa-f]{8}' || true)
 
 echo "=== Waiting for MCU watchdog to fire and probe-rs to exit ==="
-wait "$FW_PID" || true
+FW_STATUS=0
+wait "$FW_PID" || FW_STATUS=$?
 FW_PID=""
 
 FW_CRC=$(grep "bytes)" "$FW_OUT" | grep -oE '0x[0-9A-Fa-f]{8}' | head -1 || true)
@@ -68,6 +70,13 @@ echo ""
 echo "Host CRC : ${HOST_CRC:-NOT FOUND}"
 echo "MCU  CRC : ${FW_CRC:-NOT FOUND}"
 echo ""
+
+if [[ $FW_STATUS -ne 0 ]]; then
+    cat "$FW_OUT"
+    echo ""
+    echo "FAIL (the firmware did not finish: probe-rs exited with $FW_STATUS)"
+    exit 1
+fi
 
 if [[ -n "$HOST_CRC" && "$HOST_CRC" == "$FW_CRC" ]]; then
     echo "PASS"

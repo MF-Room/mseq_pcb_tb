@@ -66,7 +66,7 @@ pub fn run(i2c1: pac::I2C1, gpiob: pac::GPIOB, rcc: &mut Rcc) -> ! {
             level(scl_high),
             level(sda_high)
         );
-        stop();
+        crate::exit(false);
     }
 
     let scl = scl.into_alternate::<4>().set_open_drain();
@@ -81,7 +81,7 @@ pub fn run(i2c1: pac::I2C1, gpiob: pac::GPIOB, rcc: &mut Rcc) -> ! {
             "No display answered at 0x3C or 0x3D: check SCL and SDA are not swapped \
              (module pins GND VCC SCL SDA, J1 pins SCL SDA 3V3 GND)"
         );
-        stop();
+        crate::exit(false);
     };
     info!("SSD1309 at {:#04X}", addr);
 
@@ -97,11 +97,12 @@ pub fn run(i2c1: pac::I2C1, gpiob: pac::GPIOB, rcc: &mut Rcc) -> ! {
         .and_then(|_| send(&mut i2c, addr, CMD, [DISPLAY_ON]));
     if let Err(e) = shown {
         error!("I2C error: {:?}", e);
-        stop();
+        crate::exit(false);
     }
 
+    // The user reads the number back.
     info!("Number: {}", number);
-    stop();
+    crate::exit(true)
 }
 
 /// Sends `bytes` in one transfer after the control byte
@@ -163,12 +164,4 @@ fn draw_number(frame: &mut Frame, number: u16) {
 
 fn level(high: bool) -> &'static str {
     if high { "high" } else { "low" }
-}
-
-/// Ends the test: probe-rs exits on the breakpoint
-fn stop() -> ! {
-    cortex_m::asm::bkpt();
-    loop {
-        cortex_m::asm::wfi();
-    }
 }

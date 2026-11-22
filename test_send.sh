@@ -42,14 +42,16 @@ HOST_PID=$!
 
 echo "=== Flashing and attaching RTT (send mode) ==="
 cd "$REPO/firmware"
-# The MCU stops itself after COUNT messages (about 15 s); the limit covers a panic, which never does
-COUNT=$COUNT MODE=send timeout 60 probe-rs run --chip STM32F413CHUx \
+# probe-rs run exits with 0 once the MCU has sent COUNT messages (about 15 s), or 1 if it panics.
+# The timeout covers a hang
+timeout 60 probe-rs run --chip STM32F413CHUx \
     target/thumbv7em-none-eabihf/release/firmware \
-    > "$FW_OUT" 2>/dev/null &
+    > "$FW_OUT" &
 FW_PID=$!
 
 echo "=== Waiting for MCU to finish sending and probe-rs to exit ==="
-wait "$FW_PID" || true
+FW_STATUS=0
+wait "$FW_PID" || FW_STATUS=$?
 FW_PID=""
 
 # The receiver prints its CRC when its watchdog_ms (config.toml) deadline passes; killing it earlier loses it
@@ -57,14 +59,23 @@ echo "=== Waiting for the host receiver watchdog ==="
 wait "$HOST_PID" || true
 HOST_PID=""
 
-# The CRC is on the firmware's own log line; probe-rs prints a backtrace with addresses after it
+# The CRC is on the firmware's own log line
 FW_CRC=$(grep "firmware::send" "$FW_OUT" | grep -oE '0x[0-9A-Fa-f]{8}' | head -1 || true)
 HOST_CRC=$(grep "CRC32" "$HOST_OUT" | grep -oE '0x[0-9A-Fa-f]{8}' | tail -1 || true)
+# Without a CRC, the receiver's output says why, e.g. a port it could not open
+[[ -n "$HOST_CRC" ]] || cat "$HOST_OUT"
 
 echo ""
 echo "MCU  CRC : ${FW_CRC:-NOT FOUND}"
 echo "Host CRC : ${HOST_CRC:-NOT FOUND}"
 echo ""
+
+if [[ $FW_STATUS -ne 0 ]]; then
+    cat "$FW_OUT"
+    echo ""
+    echo "FAIL (the firmware did not finish: probe-rs exited with $FW_STATUS)"
+    exit 1
+fi
 
 if [[ -n "$FW_CRC" && "$FW_CRC" == "$HOST_CRC" ]]; then
     echo "PASS"
