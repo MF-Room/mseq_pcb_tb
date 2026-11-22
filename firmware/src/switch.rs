@@ -73,8 +73,5 @@ fn finish(ok: bool) -> ! {
     } else {
         error!("SWITCH FAIL");
     }
-    cortex_m::asm::bkpt();
-    loop {
-        cortex_m::asm::wfi();
-    }
+    crate::exit(ok)
 }

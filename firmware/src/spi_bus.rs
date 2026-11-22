@@ -83,8 +83,8 @@ pub fn init(spi2: pac::SPI2, gpiob: pac::GPIOB, rcc: &mut Rcc) -> (Bus, Cs, Cs) 
     (spi, cs_nor, cs_fram)
 }
 
-/// Runs `test` once at every SPI speed, from slowest to fastest, logs a summary and stops,
-/// which makes `probe-rs run` exit. `test` gets the speed index, to vary its data pattern.
+/// Runs `test` once at every SPI speed, from slowest to fastest, logs a summary and ends the
+/// test: passed if every speed passes. `test` gets the speed index, to vary its data pattern.
 pub fn run_speeds(
     name: &str,
     mut dev: Device,
@@ -109,16 +109,13 @@ pub fn run_speeds(
             error!("{} at {}: FAIL", name, Mhz(hz));
         }
     }
-    if passed.iter().all(|&ok| ok) {
+    let all = passed.iter().all(|&ok| ok);
+    if all {
         info!("{} PASS", name);
     } else {
         error!("{} FAIL", name);
     }
-
-    cortex_m::asm::bkpt();
-    loop {
-        cortex_m::asm::wfi();
-    }
+    crate::exit(all)
 }
 
 /// Formats a frequency in Hz as MHz with three decimals, e.g. "3.125 MHz".

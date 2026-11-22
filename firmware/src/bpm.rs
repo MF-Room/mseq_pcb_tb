@@ -31,8 +31,6 @@ pub fn run(rtc_periph: pac::RTC, mut pwr: pac::PWR, rcc: &mut Rcc) -> ! {
         }
     }
 
-    cortex_m::asm::bkpt();
-    loop {
-        cortex_m::asm::wfi();
-    }
+    // The host measures the beats.
+    crate::exit(true)
 }
