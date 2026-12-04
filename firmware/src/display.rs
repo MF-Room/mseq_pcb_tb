@@ -6,7 +6,7 @@
 use cortex_m::peripheral::DWT;
 use log::{error, info};
 use rand::{RngExt, SeedableRng, rngs::SmallRng};
-use stm32f4xx_hal::{i2c::I2c, pac, prelude::*, rcc::Rcc};
+use stm32f4xx_hal::{gpio::Pull, i2c::I2c, pac, prelude::*, rcc::Rcc};
 
 const WIDTH: usize = 128;
 const HEIGHT: usize = 64;
@@ -69,8 +69,16 @@ pub fn run(i2c1: pac::I2C1, gpiob: pac::GPIOB, rcc: &mut Rcc) -> ! {
         crate::exit(false);
     }
 
-    let scl = scl.into_alternate::<4>().set_open_drain();
-    let sda = sda.into_alternate::<4>().set_open_drain();
+    // A change of mode keeps the pull-downs, which would weaken the lines' high level against the
+    // module's pull-ups
+    let scl = scl
+        .into_alternate::<4>()
+        .set_open_drain()
+        .internal_resistor(Pull::None);
+    let sda = sda
+        .into_alternate::<4>()
+        .set_open_drain()
+        .internal_resistor(Pull::None);
     let mut i2c = I2c::new(i2c1, (scl, sda), 100.kHz(), rcc);
 
     let Some(addr) = ADDRESSES
