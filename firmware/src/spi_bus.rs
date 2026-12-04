@@ -13,8 +13,8 @@ const MODE_0: Mode = Mode {
     phase: Phase::CaptureOnFirstTransition,
 };
 
-/// SPI2 runs from APB1 (50 MHz) and its prescaler divides by a power of two, at least 2.
-/// Each speed is an exact prescaler step, ending at the 25 MHz maximum.
+/// SPI2 runs from APB1 (48 MHz) and its prescaler divides by a power of two, at least 2.
+/// Each speed is an exact prescaler step, ending at the 24 MHz maximum.
 const DIVIDERS: [u32; 4] = [16, 8, 4, 2];
 
 pub type Bus = Spi<pac::SPI2>;
