@@ -31,7 +31,7 @@ use rand as _;
 use rtt_logger::{LOG_LEVEL, RttLogger};
 use stm32f4xx_hal::{pac, prelude::*, rcc};
 
-/// Same as the mseq_app kernel: 96 MHz from the 25 MHz HSE, so APB1 runs at 48 MHz.
+/// Same as the mseq_rt kernel: 96 MHz from the 25 MHz HSE, so APB1 runs at 48 MHz.
 pub const SYSCLK_MHZ: u32 = 96;
 
 static LOGGER: RttLogger = RttLogger::new(LOG_LEVEL);
