@@ -43,7 +43,7 @@ The `firmware` runs on the target and `midi-tester` drives a USB-MIDI adapter fr
 ./test_bpm.sh
 ```
 
-Both SPI memory tests run their full sequence at every SPI2 speed the MCU can generate, 3.125, 6.25, 12.5 and 25 MHz (APB1 50 MHz divided by 16, 8, 4 and 2; 25 MHz is the maximum), with a different data pattern each time. The log ends with one OK/FAIL line per speed, and the test passes only if every speed passes.
+Both SPI memory tests run their full sequence at every SPI2 speed the MCU can generate, 3, 6, 12 and 24 MHz (APB1 48 MHz divided by 16, 8, 4 and 2; 24 MHz is the maximum), with a different data pattern each time. The log ends with one OK/FAIL line per speed, and the test passes only if every speed passes.
 
 **NOR flash test** (W25Q16JV on SPI2): the MCU checks the JEDEC ID, erases the last 4 KB sector, checks it is blank, programs a pseudo-random pattern and reads it back. Destructive: the sector content is lost. No USB-MIDI adapter needed.
 
