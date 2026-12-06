@@ -1,3 +1,5 @@
+//! Puts `memory.x` on the linker's path, and turns `MODE` into the cfg of the test to build.
+
 fn main() {
     println!(
         "cargo:rustc-link-search={}",

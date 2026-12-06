@@ -1,3 +1,6 @@
+//! The host side of the MIDI tests: lists the host's MIDI ports, and sends or receives MIDI
+//! messages through the USB-MIDI adapter, printing the CRC32 the board's is compared with.
+
 mod config;
 mod midi;
 mod utils;

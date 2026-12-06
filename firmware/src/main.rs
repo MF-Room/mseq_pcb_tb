@@ -1,3 +1,6 @@
+//! The firmware the MSeq PCB's tests run on the board. `MODE`, at build time, picks the test:
+//! receive (the default), receive2, send, display, bpm, nor, fram or switch.
+
 #![no_std]
 #![no_main]
 
