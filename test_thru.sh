@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Tests MIDI THRU: host sends COUNT MIDI messages into MIDI IN 1, the PCB copies them in hardware
+# Tests MIDI THRU: host sends COUNT MIDI messages into MIDI SYNC, the PCB copies them in hardware
 # to MIDI THRU, and the host receives them from there. Both sides compute CRC32-ISO/HDLC.
-# Prints PASS if they match. The host ports wired to IN 1 and THRU come from midi_ports.conf.
-# The receive firmware is flashed first so PB3, which shares the IN 1 line with THRU, is an input.
+# Prints PASS if they match. The host ports wired to MIDI SYNC and THRU come from midi_ports.conf.
+# The MIDI SYNC receive firmware is flashed first so PB3, which shares the MIDI SYNC line with THRU,
+# is an input.
 set -euo pipefail
 command -v timeout >/dev/null || { echo "timeout not found: install GNU coreutils (macOS: brew install coreutils)" >&2; exit 2; }
 COUNT=3000
@@ -16,7 +17,7 @@ if [[ ! -f "$REPO/midi_ports.conf" ]]; then
 fi
 # shellcheck source=/dev/null
 source "$REPO/midi_ports.conf"
-: "${MIDI_IN1:?not set in midi_ports.conf, rerun ./setup_midi_ports.sh}"
+: "${MIDI_SYNC:?not set in midi_ports.conf, rerun ./setup_midi_ports.sh}"
 : "${MIDI_THRU:?not set in midi_ports.conf, rerun ./setup_midi_ports.sh}"
 
 FW_OUT=$(mktemp /tmp/fw_out.XXXXXX)
@@ -33,16 +34,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "=== Building firmware (receive mode) and midi-tester ==="
+echo "=== Building firmware (receive on MIDI SYNC) and midi-tester ==="
 cd "$REPO/firmware"
-LOG_LEVEL=info cargo build --release 2>&1
+MODE=midi_sync LOG_LEVEL=info cargo build --release 2>&1
 cd "$REPO/midi-tester"
 cargo build --release 2>&1
 
 echo "=== Flashing firmware ==="
 cd "$REPO/firmware"
 # probe-rs run exits with 0 once the MCU logs its CRC, 2 s after the last byte, or 1 if it panics.
-# The timeout covers IN 1 receiving nothing, in which case the firmware never stops
+# The timeout covers MIDI SYNC receiving nothing, in which case the firmware never stops
 timeout 90 probe-rs run --chip STM32F413CHUx \
     target/thumbv7em-none-eabihf/release/firmware \
     > "$FW_OUT" &
@@ -56,8 +57,8 @@ cargo run --release -- receive --port "$MIDI_THRU" > "$HOST_OUT" 2>&1 &
 HOST_PID=$!
 sleep 1
 
-echo "=== Sending MIDI messages into MIDI IN 1 (host port '$MIDI_IN1', count $COUNT) ==="
-SENT_CRC=$(cargo run -q --release -- send --count "$COUNT" --port "$MIDI_IN1" | grep -oE '0x[0-9A-Fa-f]{8}' || true)
+echo "=== Sending MIDI messages into MIDI SYNC (host port '$MIDI_SYNC', count $COUNT) ==="
+SENT_CRC=$(cargo run -q --release -- send --count "$COUNT" --port "$MIDI_SYNC" | grep -oE '0x[0-9A-Fa-f]{8}' || true)
 
 echo "=== Waiting for the host receiver watchdog ==="
 wait "$HOST_PID" || true

@@ -1,5 +1,19 @@
 //! Puts `memory.x` on the linker's path, and turns `MODE` into the cfg of the test to build.
 
+/// Each `MODE` and its cfg. No `MODE` builds the first, the MIDI SYNC receive test.
+const MODES: [(&str, &str); 10] = [
+    ("midi_sync", "midi_sync_mode"),
+    ("midi_in", "midi_in_mode"),
+    ("usb_midi", "usb_midi_mode"),
+    ("usb_midi_send", "usb_midi_send_mode"),
+    ("send", "send_mode"),
+    ("display", "display_mode"),
+    ("bpm", "bpm_mode"),
+    ("nor", "nor_mode"),
+    ("fram", "fram_mode"),
+    ("switch", "switch_mode"),
+];
+
 fn main() {
     println!(
         "cargo:rustc-link-search={}",
@@ -7,32 +21,17 @@ fn main() {
     );
     println!("cargo:rerun-if-env-changed=MODE");
     println!("cargo:rerun-if-env-changed=COUNT");
-    println!("cargo::rustc-check-cfg=cfg(receive2_mode)");
-    println!("cargo::rustc-check-cfg=cfg(send_mode)");
-    println!("cargo::rustc-check-cfg=cfg(display_mode)");
-    println!("cargo::rustc-check-cfg=cfg(bpm_mode)");
-    println!("cargo::rustc-check-cfg=cfg(nor_mode)");
-    println!("cargo::rustc-check-cfg=cfg(fram_mode)");
-    println!("cargo::rustc-check-cfg=cfg(switch_mode)");
-    if std::env::var("MODE").as_deref() == Ok("receive2") {
-        println!("cargo:rustc-cfg=receive2_mode");
+    for (_, cfg) in MODES {
+        println!("cargo::rustc-check-cfg=cfg({cfg})");
     }
-    if std::env::var("MODE").as_deref() == Ok("send") {
-        println!("cargo:rustc-cfg=send_mode");
-    }
-    if std::env::var("MODE").as_deref() == Ok("display") {
-        println!("cargo:rustc-cfg=display_mode");
-    }
-    if std::env::var("MODE").as_deref() == Ok("bpm") {
-        println!("cargo:rustc-cfg=bpm_mode");
-    }
-    if std::env::var("MODE").as_deref() == Ok("nor") {
-        println!("cargo:rustc-cfg=nor_mode");
-    }
-    if std::env::var("MODE").as_deref() == Ok("fram") {
-        println!("cargo:rustc-cfg=fram_mode");
-    }
-    if std::env::var("MODE").as_deref() == Ok("switch") {
-        println!("cargo:rustc-cfg=switch_mode");
+
+    let mode = std::env::var("MODE").unwrap_or_default();
+    let mode = if mode.is_empty() { MODES[0].0 } else { &mode };
+    match MODES.iter().find(|(name, _)| *name == mode) {
+        Some((_, cfg)) => println!("cargo:rustc-cfg={cfg}"),
+        None => {
+            let names: Vec<_> = MODES.iter().map(|(name, _)| *name).collect();
+            panic!("unknown MODE '{mode}', use one of: {}", names.join(", "));
+        }
     }
 }

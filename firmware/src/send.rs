@@ -12,19 +12,7 @@ use stm32f4xx_hal::{
 
 const INTERVAL_CYCLES: u32 = crate::SYSCLK_MHZ * 1_000 * 5;
 const SEED: u64 = 42;
-const fn parse_u32(s: &[u8]) -> u32 {
-    let mut n: u32 = 0;
-    let mut i = 0;
-    while i < s.len() {
-        n = n * 10 + (s[i] - b'0') as u32;
-        i += 1;
-    }
-    n
-}
-const MESSAGE_COUNT: u32 = match option_env!("COUNT") {
-    Some(s) => parse_u32(s.as_bytes()),
-    None => 1000,
-};
+const MESSAGE_COUNT: u32 = crate::count(1000);
 
 static CRC32: Crc<u32> = Crc::<u32>::new(&CRC_32_ISO_HDLC);
 
@@ -52,6 +40,7 @@ pub fn run(usart1: pac::USART1, gpioa: pac::GPIOA, gpiob: pac::GPIOB, rcc: &mut 
 
     let mut rng = SmallRng::seed_from_u64(SEED);
     let mut digest = CRC32.digest();
+    let mut bytes: u32 = 0;
 
     for i in 0..MESSAGE_COUNT {
         let msg = [
@@ -63,13 +52,14 @@ pub fn run(usart1: pac::USART1, gpioa: pac::GPIOA, gpiob: pac::GPIOB, rcc: &mut 
             nb::block!(tx.write(b)).ok();
         }
         digest.update(&msg);
+        bytes += msg.len() as u32;
         debug!("Sent {}/{}", i + 1, MESSAGE_COUNT);
 
         let t = DWT::cycle_count();
         while DWT::cycle_count().wrapping_sub(t) < INTERVAL_CYCLES {}
     }
 
-    info!("{:#010X}", digest.finalize());
+    info!("Sent {:#010X} ({} bytes)", digest.finalize(), bytes);
     // The host checks the CRC.
     crate::exit(true)
 }

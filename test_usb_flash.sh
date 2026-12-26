@@ -17,9 +17,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "=== Building firmware (receive mode) ==="
+echo "=== Building firmware (receive on MIDI SYNC) ==="
 cd "$REPO/firmware"
-cargo build --release
+MODE=midi_sync cargo build --release
 # rust-objcopy ships with the Rust toolchain (llvm-tools)
 OBJCOPY="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin/rust-objcopy"
 "$OBJCOPY" -O binary target/thumbv7em-none-eabihf/release/firmware "$BIN"

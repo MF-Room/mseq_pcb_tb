@@ -38,9 +38,13 @@ jobs:
           workspaces: firmware
       - run: cargo fmt --check
       - run: cargo clippy -- -D warnings -D missing_docs
-        name: clippy (receive)
-      - run: MODE=receive2 cargo clippy -- -D warnings -D missing_docs
-        name: clippy (receive2)
+        name: clippy (midi_sync)
+      - run: MODE=midi_in cargo clippy -- -D warnings -D missing_docs
+        name: clippy (midi_in)
+      - run: MODE=usb_midi cargo clippy -- -D warnings -D missing_docs
+        name: clippy (usb_midi)
+      - run: MODE=usb_midi_send cargo clippy -- -D warnings -D missing_docs
+        name: clippy (usb_midi_send)
       - run: MODE=send cargo clippy -- -D warnings -D missing_docs
         name: clippy (send)
       - run: MODE=display cargo clippy -- -D warnings -D missing_docs
