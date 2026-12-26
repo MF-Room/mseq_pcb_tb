@@ -1,9 +1,19 @@
 #!/usr/bin/env bash
-# Tests MCU send path: MCU sends COUNT MIDI messages on MIDI OUT, host receives them,
-# both compute CRC32-ISO/HDLC. Prints PASS if they match. The host port wired to MIDI OUT comes from midi_ports.conf.
+# Tests MCU send path: MCU sends COUNT MIDI messages to the output under test, host receives them,
+# both compute CRC32-ISO/HDLC. Prints PASS if they match.
+# Usage: ./test_send.sh [out|usb]   output under test (default out): MIDI OUT, or USB MIDI, to the USB MIDI
+# interface plugged into the board, which plays the messages, SysEx included, out of its MIDI 1 OUT.
+# The host port receiving them comes from midi_ports.conf.
 set -euo pipefail
 command -v timeout >/dev/null || { echo "timeout not found: install GNU coreutils (macOS: brew install coreutils)" >&2; exit 2; }
 COUNT=3000
+OUTPUT=${1:-out}
+
+case "$OUTPUT" in
+    out) MODE=send;          NAME="MIDI OUT"; PORT_KEY=MIDI_OUT ;;
+    usb) MODE=usb_midi_send; NAME="USB MIDI"; PORT_KEY=USB_MIDI_OUT ;;
+    *) echo "Usage: $0 [out|usb]"; exit 2 ;;
+esac
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -14,7 +24,11 @@ if [[ ! -f "$REPO/midi_ports.conf" ]]; then
 fi
 # shellcheck source=/dev/null
 source "$REPO/midi_ports.conf"
-: "${MIDI_OUT:?not set in midi_ports.conf, rerun ./setup_midi_ports.sh}"
+HOST_PORT=${!PORT_KEY:-}
+: "${HOST_PORT:?$PORT_KEY not set in midi_ports.conf, rerun ./setup_midi_ports.sh}"
+RECEIVE=(receive --port "$HOST_PORT")
+# The USB MIDI send test sends SysEx too
+[[ $OUTPUT == usb ]] && RECEIVE+=(--sysex)
 
 FW_OUT=$(mktemp /tmp/fw_out.XXXXXX)
 HOST_OUT=$(mktemp /tmp/host_out.XXXXXX)
@@ -30,21 +44,21 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "=== Building firmware (send mode, COUNT=$COUNT) and midi-tester ==="
+echo "=== Building firmware (send on $NAME, COUNT=$COUNT) and midi-tester ==="
 cd "$REPO/firmware"
-COUNT=$COUNT MODE=send cargo build --release
+COUNT=$COUNT MODE=$MODE cargo build --release
 cd "$REPO/midi-tester"
 cargo build --release 2>&1
 
-echo "=== Starting host receiver on MIDI OUT (host port '$MIDI_OUT') ==="
-cargo run --release -- receive --port "$MIDI_OUT" > "$HOST_OUT" 2>&1 &
+echo "=== Starting host receiver on $NAME (host port '$HOST_PORT') ==="
+cargo run --release -- "${RECEIVE[@]}" > "$HOST_OUT" 2>&1 &
 HOST_PID=$!
 
-echo "=== Flashing and attaching RTT (send mode) ==="
+echo "=== Flashing and attaching RTT (send on $NAME) ==="
 cd "$REPO/firmware"
-# probe-rs run exits with 0 once the MCU has sent COUNT messages (about 15 s), or 1 if it panics.
-# The timeout covers a hang
-timeout 60 probe-rs run --chip STM32F413CHUx \
+# probe-rs run exits with 0 once the MCU has sent COUNT messages (about 15 s), or 1 if it panics or
+# a USB MIDI check fails. The timeout covers a hang, and the USB MIDI firmware's 30 s wait for the interface
+timeout 90 probe-rs run --chip STM32F413CHUx \
     target/thumbv7em-none-eabihf/release/firmware \
     > "$FW_OUT" &
 FW_PID=$!
@@ -59,8 +73,8 @@ echo "=== Waiting for the host receiver watchdog ==="
 wait "$HOST_PID" || true
 HOST_PID=""
 
-# The CRC is on the firmware's own log line
-FW_CRC=$(grep "firmware::send" "$FW_OUT" | grep -oE '0x[0-9A-Fa-f]{8}' | head -1 || true)
+# The CRC is on the firmware's "Sent" line
+FW_CRC=$(grep -E "Sent 0x" "$FW_OUT" | grep -oE '0x[0-9A-Fa-f]{8}' | head -1 || true)
 HOST_CRC=$(grep "CRC32" "$HOST_OUT" | grep -oE '0x[0-9A-Fa-f]{8}' | tail -1 || true)
 # Without a CRC, the receiver's output says why, e.g. a port it could not open
 [[ -n "$HOST_CRC" ]] || cat "$HOST_OUT"

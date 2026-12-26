@@ -39,11 +39,15 @@ enum Command {
         port: String,
     },
     /// Receive MIDI messages and print the CRC32 of the received channel message bytes
-    /// (System Real-Time, System Common and SysEx are ignored, as on the firmware)
+    /// (System Real-Time and System Common are ignored, and SysEx unless `--sysex`, as on the
+    /// firmware)
     Receive {
         /// MIDI input port, by name or index (see `list`)
         #[arg(long)]
         port: String,
+        /// Count the SysEx bytes too, F0 and F7 included, for the USB MIDI send test
+        #[arg(long)]
+        sysex: bool,
     },
 }
 
@@ -79,11 +83,11 @@ fn main() -> Result<()> {
                 cfg.interval_ms,
             )
         }
-        Command::Receive { port } => {
+        Command::Receive { port, sysex } => {
             let cfg = load_config()?;
             let midi_in = MidiInput::new("host input")?;
             let in_port = find_port(&midi_in, &port)?;
-            midi::receive_messages(midi_in, &in_port, cfg.watchdog_ms)?
+            midi::receive_messages(midi_in, &in_port, cfg.watchdog_ms, sysex)?
         }
     };
 

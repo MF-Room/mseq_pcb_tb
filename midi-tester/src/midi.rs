@@ -36,10 +36,14 @@ pub fn send_messages(
 /// Inquiry SysEx out the adapter's MIDI OUT shortly after a client opens it, and in the
 /// THRU test the board copies it back into the adapter's MIDI IN. The SysEx state is kept
 /// across callbacks because CoreMIDI can split one SysEx over several of them.
+///
+/// With `keep_sysex`, the SysEx bytes count too, F0 and F7 included: the USB MIDI send test
+/// sends SysEx, and opens no host output, so no MIDI-CI Inquiry comes back.
 pub fn receive_messages(
     midi_in: MidiInput,
     in_port: &MidiInputPort,
     watchdog_ms: Option<u64>,
+    keep_sysex: bool,
 ) -> Result<(u32, u32)> {
     let (tx, rx) = mpsc::channel::<Vec<u8>>();
 
@@ -77,15 +81,22 @@ pub fn receive_messages(
             },
         };
         for &byte in &msg {
-            if byte >= 0xF8 {
+            let keep = if byte >= 0xF8 {
                 // System Real-Time: ignore
+                false
             } else if byte == 0xF0 {
                 sysex_active = true;
+                keep_sysex
             } else if byte == 0xF7 {
                 sysex_active = false;
+                keep_sysex
             } else if byte >= 0xF1 {
                 // Other System Common: ignore
-            } else if !sysex_active {
+                false
+            } else {
+                !sysex_active || keep_sysex
+            };
+            if keep {
                 digest.update(&[byte]);
                 byte_count += 1;
             }
